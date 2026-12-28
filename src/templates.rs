@@ -1,52 +1,47 @@
-use async_channel::Receiver;
-use notify::Watcher;
-use std::path::Path;
-use std::sync::Arc;
+use std::{
+    env,
+    path::{Path, PathBuf},
+    sync::{Arc, LazyLock},
+};
 
-use minijinja::Environment;
+use minijinja::{Environment, value::Serde};
+use serde::Serialize;
 
-pub type Templates = Arc<Environment<'static>>;
-pub type TemplateUpdates = Receiver<notify::Result<notify::Event>>;
+#[derive(Clone)]
+pub struct Templates {
+    env: Arc<Environment<'static>>,
+}
 
-pub fn load_template() -> (Templates, TemplateUpdates, Option<Box<dyn Watcher>>) {
-    let mut env = Environment::new();
+/// The path to the templates dir
+pub static TEMPLATES_PATH: LazyLock<PathBuf> = LazyLock::new(|| {
+    let base_path = env::var("CARGO_MANIFEST_DIR")
+        .map(PathBuf::from)
+        .unwrap_or_else(|_| env::current_dir().unwrap());
+    Path::new(&base_path).join("templates")
+});
 
-    env.add_global("debug", cfg!(debug_assertions));
+impl Templates {
+    /// Load templates and set up template watching in debug builds.
+    pub fn load() -> Self {
+        let mut env = Environment::new();
 
-    // Load templates embedded in build.rs during release
-    #[cfg(not(debug_assertions))]
-    minijinja_embed::load_templates!(&mut env);
+        env.add_global("hot_reload", cfg!(feature = "hot-reload-templates"));
 
-    #[allow(unused)]
-    let templates_path = Path::new(env!("CARGO_MANIFEST_DIR")).join("templates");
+        // Load templates embedded in build.rs during release
+        #[cfg(feature = "embed-templates")]
+        minijinja_embed::load_templates!(&mut env);
 
-    // Load templates with hot reload from filesystem during dev
-    #[cfg(debug_assertions)]
-    {
-        env.set_loader(minijinja::path_loader(&templates_path));
-        env.set_auto_reload(true);
+        #[cfg(not(feature = "embed-templates"))]
+        {
+            env.set_loader(minijinja::path_loader(&*TEMPLATES_PATH));
+            env.set_auto_reload(true);
+        }
+
+        Self { env: Arc::new(env) }
     }
 
-    #[allow(unused)]
-    let (tx, rx) = async_channel::bounded(10);
-
-    #[cfg(debug_assertions)]
-    let watcher = {
-        use notify::{RecursiveMode, Watcher as _};
-
-        let mut watcher = notify::recommended_watcher(move |event| {
-            tx.send_blocking(event).unwrap();
-        })
-        .unwrap();
-        watcher
-            .watch(&templates_path, RecursiveMode::NonRecursive)
-            .unwrap();
-
-        Some(Box::new(watcher) as Box<dyn Watcher>)
-    };
-
-    #[cfg(not(debug_assertions))]
-    let watcher = None;
-
-    (Arc::new(env), rx, watcher)
+    pub fn render(&self, name: &str, ctx: impl Serialize) -> anyhow::Result<String> {
+        let template = self.env.get_template(name)?;
+        Ok(template.render(Serde(ctx))?)
+    }
 }
