@@ -3,7 +3,7 @@ use std::convert::Infallible;
 use axum::{
     Router,
     extract::State,
-    http::StatusCode,
+    http::{HeaderMap, StatusCode},
     response::{
         Html, IntoResponse, Sse,
         sse::{Event, KeepAlive},
@@ -78,10 +78,24 @@ async fn index(State(templates): State<Templates>) -> WebResult<impl IntoRespons
 }
 
 async fn dev_reload(
+    headers: HeaderMap,
     State(template_updates): State<TemplateUpdates>,
 ) -> Sse<impl Stream<Item = Result<Event, Infallible>>> {
+    let is_reconnect = headers.contains_key("Last-Event-ID");
+
     let stream = async_stream::stream! {
         let mut rx = std::pin::pin!(template_updates);
+
+        // Immediately reload the page if we are reconnecting to the server after a disconnect.
+        if is_reconnect {
+            yield Ok(ExecuteScript::new("window.location.reload()").write_as_axum_sse_event());
+        } else {
+            // Datastar only sends `Last-Event-ID` on reconnect after the server has sent an SSE
+            // `id:` field. Emit one on every connection so the next connection can be identified
+            // as a reconnect.
+            yield Ok(Event::default().id("dev-reload"));
+        }
+
         while let Some(_event) = rx.next().await {
             yield Ok(ExecuteScript::new("window.location.reload()").write_as_axum_sse_event());
         }

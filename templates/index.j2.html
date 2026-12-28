@@ -16,7 +16,7 @@
     </head>
     <body>
         {% if debug %}
-        <div data-init="@get('/dev-reload')"></div>
+        <div data-init="@get('/dev-reload',{retry: 'always'})"></div>
         {% endif %}
 
         <h1>{{title}}</h1>
@@ -27,6 +27,7 @@
             <button class="ui-avatar">GH</button>
             <a href="#" class="ui-avatar">IJ</a>
             <a href="#" class="ui-avatar">FF</a>
+            <a href="#" class="ui-avatar">KH</a>
         </div>
     </body>
 </html>
