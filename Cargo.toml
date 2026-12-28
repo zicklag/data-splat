@@ -1,0 +1,17 @@
+[package]
+name = "datasplat"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+anyhow = "1.0.105"
+askama = "0.16.1"
+askama_datastar = "0.3.4"
+axum = "0.8.9"
+datastar = { version = "0.4.3", features = ["tracing", "axum"] }
+mime_guess = "2.0.5"
+rust-embed = { version = "8.14.0", features = ["axum", "include-exclude", "interpolate-folder-path"] }
+tikv-jemallocator = "0.8.0"
+tokio = { version = "1.55.0", features = ["tracing", "rt-multi-thread", "tokio-macros"] }
+tracing = "0.1.45"
+tracing-subscriber = "0.3.24"

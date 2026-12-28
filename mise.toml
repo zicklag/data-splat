@@ -1,0 +1,10 @@
+[tools]
+# OPUI ships prebuilt CSS in its npm tarball. The `http` backend fetches it
+# without needing Node, and `mise lock` pins the tarball's sha256.
+"http:opui-css" = { version = "5.4.3", url = "https://registry.npmjs.org/opui-css/-/opui-css-{{ version }}.tgz", format = "tar.gz", strip_components = "1" }
+"http:datastar" = { version = "1.0.5", url = "https://cdn.jsdelivr.net/gh/starfederation/datastar@v{{ version }}/bundles/datastar.js" }
+
+[env]
+# Where the installed package's bundled CSS lives; used by the vendor task.
+OPUI_DIR = { value = "{{ tools['http:opui-css'].path }}/dist", tools = true }
+DATASTAR_DIR = { value = "{{ tools['http:datastar'].path }}", tools = true }
