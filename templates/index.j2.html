@@ -1,40 +1,32 @@
+<!doctype html>
 <html lang="en">
     <head>
         <title>{{title}}</title>
-        <script lang="js" src="/assets/datastar.js"></script>
+        <script type="module" src="/assets/datastar.js"></script>
         <link rel="stylesheet" href="/assets/opui.css" />
+        <style>
+            body {
+                padding: var(--size-3);
+            }
+
+            div[role="group"] {
+                margin-top: var(--size-3);
+            }
+        </style>
     </head>
     <body>
+        {% if debug %}
+        <div data-init="@get('/dev-reload')"></div>
+        {% endif %}
+
         <h1>{{title}}</h1>
 
         <div role="group">
             <div class="ui-avatar">AB</div>
-            <div class="ui-avatar">CD</div>
             <button class="ui-avatar">EF</button>
             <button class="ui-avatar">GH</button>
             <a href="#" class="ui-avatar">IJ</a>
-            <a href="#" class="ui-avatar">KL</a>
-        </div>
-
-        <div class="example-row">
-            <button class="ui-button">Text</button>
-            <button class="ui-button" disabled>Disabled</button>
-            <a class="ui-button" href="#">Link</a>
-        </div>
-        <div class="example-row">
-            <button class="ui-button ui-outlined">Outlined</button>
-            <button class="ui-button ui-outlined" disabled>Disabled</button>
-            <a class="ui-button ui-outlined" href="#">Link</a>
-        </div>
-        <div class="example-row">
-            <button class="ui-button ui-tonal">Tonal</button>
-            <button class="ui-button ui-tonal" disabled>Disabled</button>
-            <a class="ui-button ui-tonal" href="#">Link</a>
-        </div>
-        <div class="example-row">
-            <button class="ui-button ui-filled">Filled</button>
-            <button class="ui-button ui-filled" disabled>Disabled</button>
-            <a class="ui-button ui-filled" href="#">Link</a>
+            <a href="#" class="ui-avatar">FF</a>
         </div>
     </body>
 </html>
