@@ -4,7 +4,7 @@ use std::{
     sync::{Arc, LazyLock},
 };
 
-use minijinja::{Environment, value::Serde};
+use minijinja::Environment;
 use serde::Serialize;
 
 #[derive(Clone)]
@@ -40,8 +40,20 @@ impl Templates {
         Self { env: Arc::new(env) }
     }
 
-    pub fn render(&self, name: &str, ctx: impl Serialize) -> anyhow::Result<String> {
-        let template = self.env.get_template(name)?;
-        Ok(template.render(Serde(ctx))?)
+    /// Render a named macro from a template.
+    ///
+    /// Conventionally all of our templates only contain macros and will contain
+    /// a "main" macro that is used for the top-level render of the page.
+    pub fn render(
+        &self,
+        template_name: &str,
+        macro_name: &str,
+        ctx: impl Serialize,
+    ) -> anyhow::Result<String> {
+        let template = self.env.get_template(template_name)?;
+        let mut captured = template.render_captured(())?;
+        let arg = minijinja::Value::from(minijinja::value::Serde(ctx));
+        let output = captured.with_state_mut(|state| state.call_macro(macro_name, &[arg]))?;
+        Ok(output)
     }
 }

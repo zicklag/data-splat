@@ -1,0 +1,28 @@
+{% macro main(data) %}
+{% from "layouts/base.html.j2" import layout %}
+{% call layout(data) %}
+
+<style>
+    div[role="group"] {
+        margin: var(--size-3) var(--size-2);
+    }
+    
+    body {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+    }
+</style>
+
+<h1>{{data.page.title}}</h1>
+
+<div role="group">
+    <div class="ui-avatar">AB</div>
+    <button class="ui-avatar">EF</button>
+    <button class="ui-avatar">GH</button>
+    <a href="#" class="ui-avatar">IJ</a>
+    <a href="#" class="ui-avatar">FF</a>
+</div>
+
+{% endcall %}
+{% endmacro %}

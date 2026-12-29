@@ -1,65 +1,41 @@
-use axum::{
-    Router,
-    extract::{FromRef, State},
-    response::{Html, IntoResponse},
-    routing::get,
-};
+use std::sync::LazyLock;
 
-use crate::{error::WebResult, templates::Templates};
+use axum::Router;
 
-mod hot_reload_templates;
+use crate::cli::ARGS;
+
+mod app;
+mod cli;
 mod error;
+mod hot_reload_templates;
 mod static_assets;
 mod templates;
 
+/// Set a custom global allocator to improve performance with multithreaded
+/// tokio: https://dial9-rs.github.io/blog/allocator-contention-in-a-tokio-service/
 #[global_allocator]
 static GLOBAL: tikv_jemallocator::Jemalloc = tikv_jemallocator::Jemalloc;
-
-#[derive(Clone)]
-struct AppState {
-    templates: Templates,
-}
-
-impl FromRef<AppState> for Templates {
-    fn from_ref(state: &AppState) -> Self {
-        state.templates.clone()
-    }
-}
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     tracing_subscriber::fmt::init();
 
-    let templates = Templates::load();
-    let state = AppState { templates };
+    // Parse the CLI arguments
+    LazyLock::force(&ARGS);
 
+    // Create the web router
     let router = Router::new()
-        .route("/", get(index))
+        .merge(app::router())
         .merge(hot_reload_templates::router())
-        .fallback(static_assets::serve_static_assets)
-        .with_state(state);
+        .fallback(static_assets::serve_static_assets);
 
-    let address = "127.0.0.1:8180";
-    let listener = tokio::net::TcpListener::bind(address).await?;
+    // Bind the port
+    let listener = tokio::net::TcpListener::bind(("0.0.0.0", ARGS.port)).await?;
 
-    tracing::info!(address, "Listening...");
+    tracing::info!(port = ARGS.port, "Listening...");
+
+    // Start the web server
     axum::serve(listener, router).await?;
 
     Ok(())
-}
-
-#[derive(serde::Serialize)]
-struct Index {
-    title: String,
-}
-
-async fn index(State(templates): State<Templates>) -> WebResult<impl IntoResponse> {
-    let result = templates.render(
-        "index.j2.html",
-        Index {
-            title: "Hello Datasplat".into(),
-        },
-    )?;
-
-    Ok(Html(result))
 }
