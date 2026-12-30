@@ -85,6 +85,7 @@ pub fn router<S>() -> Router<S> {
     Router::new()
         .route("/", get(index))
         .route("/todos", get(todos::page))
+        .route("/todos", post(todos::page))
         .route("/todos/add", post(todos::add))
         .route("/todos/{id}", delete(todos::delete))
         .route("/todos/{id}/toggle", post(todos::toggle))

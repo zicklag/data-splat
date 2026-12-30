@@ -1,4 +1,4 @@
-use axum::extract::Path;
+use axum::{extract::Path, response::sse::KeepAlive};
 
 use super::*;
 
@@ -27,20 +27,47 @@ pub struct TodoSignals {
 /// The main TODOs page
 pub async fn page(
     State(templates): State<Templates>,
-    State(todos): State<TodoSubscriber>,
+    State(mut todos): State<TodoSubscriber>,
+    headers: HeaderMap,
 ) -> WebResult<impl IntoResponse> {
-    let result = templates.render(
-        "todos.j2",
-        "main",
-        TodosCtx {
-            page: Page {
-                title: "TODOs Demo".into(),
-            },
-            todos: todos.borrow().clone(),
-        },
-    )?;
+    // If this is a datastar request, then we will return an SSE stream
+    if headers.contains_key("datastar-request") {
+        // Return the stream of updates to the page
+        Ok(Sse::new(stream! {
 
-    Ok(Html(result))
+            loop  {
+                let list = todos.borrow_and_update().clone();
+                // Re-render just the todos section
+                let result = templates.render("todos.j2", "todos", list)?;
+
+                // Create an html patch
+                yield Ok::<_, anyhow::Error>(PatchElements::new(result).write_as_axum_sse_event());
+
+                if todos.changed().await.is_err() {
+                    break;
+                }
+            }
+        })
+        .keep_alive(KeepAlive::default())
+        .into_response())
+
+    // If this is not a datastar response we can just return a normal HTTP
+    // response instead of an event stream.
+    } else {
+        // Render the page
+        let page_render = templates.render(
+            "todos.j2",
+            "main",
+            TodosCtx {
+                page: Page {
+                    title: "TODOs Demo".into(),
+                },
+                todos: todos.borrow().clone(),
+            },
+        )?;
+
+        Ok(Html(page_render).into_response())
+    }
 }
 
 /// The endpoint to add a TODO

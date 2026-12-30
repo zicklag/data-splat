@@ -35,6 +35,9 @@
     }
 </style>
 
+{# Subscribe to updates to the todos. #}
+<div data-init="@post('/todos')"></div>
+
 <main>
     {{ todos(data.todos) }}
 </main>
@@ -55,6 +58,7 @@
                           <input
                             name="checkbox-variants"
                             type="checkbox"
+                            autocomplete="off"
                             {{'checked' if todo.complete }}
                             data-on:click__prevent="@post('/todos/{{todo.id}}/toggle')"
                           />
@@ -69,10 +73,10 @@
             </ul>
         </div>
 
-        <form id="new-todo-form" data-on:submit="@post('/todos/add')">
+        <form id="new-todo-form" data-on:submit="@post('/todos/add')" autocomplete="off">
             <label class="ui-text-field">
               <span class="ui-field">
-                <input type="text" data-bind:new-todo />
+                <input type="text" data-bind:new-todo autocomplete="off" />
               </span>
             </label>
             <button class="ui-button ui-outlined">Add</button>

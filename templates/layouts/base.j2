@@ -10,7 +10,7 @@
     <body>
         {% if hot_reload %}
         <div
-            data-init="@get('/hot-reload-templates',{retry: 'always', retryScaler: 2.1})"
+            data-init="@post('/hot-reload-templates',{retry: 'always', retryScaler: 2.1})"
         ></div>
         {% endif %}
 

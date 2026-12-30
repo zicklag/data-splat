@@ -8,3 +8,15 @@
 # Where the installed package's bundled CSS lives; used by the vendor task.
 OPUI_DIR = { value = "{{ tools['http:opui-css'].path }}/dist", tools = true }
 DATASTAR_DIR = { value = "{{ tools['http:datastar'].path }}", tools = true }
+
+# The code below allows us to access using mise's local https terminating proxy.
+# 
+# I'm not sure I want to use that yet, so it's commented out.
+# 
+# [settings]
+# experimental = true
+# 
+# [daemons.server]
+# run = "cargo run -- --port $SERVER_PORT"
+# port = { auto = true, base = 8100 }
+# ready_cmd = "curl http://127.0.0.1:$SERVER_PORT"

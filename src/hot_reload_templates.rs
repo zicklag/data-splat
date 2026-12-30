@@ -12,7 +12,7 @@ pub fn router<S>() -> Router<S> {
         Router::new()
             .route(
                 "/hot-reload-templates",
-                axum::routing::get(enabled::dev_reload_sse),
+                axum::routing::post(enabled::dev_reload_sse),
             )
             .with_state(enabled::DevReloadState::init().unwrap())
     }
