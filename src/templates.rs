@@ -1,5 +1,4 @@
 use std::{
-    env,
     path::{Path, PathBuf},
     sync::{Arc, LazyLock},
 };
@@ -7,18 +6,16 @@ use std::{
 use minijinja::Environment;
 use serde::Serialize;
 
+use crate::PROJECT_PATH;
+
 #[derive(Clone)]
 pub struct Templates {
     env: Arc<Environment<'static>>,
 }
 
 /// The path to the templates dir
-pub static TEMPLATES_PATH: LazyLock<PathBuf> = LazyLock::new(|| {
-    let base_path = env::var("CARGO_MANIFEST_DIR")
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| env::current_dir().unwrap());
-    Path::new(&base_path).join("templates")
-});
+pub static TEMPLATES_PATH: LazyLock<PathBuf> =
+    LazyLock::new(|| Path::new(&*PROJECT_PATH).join("templates"));
 
 impl Templates {
     /// Load templates and set up template watching in debug builds.

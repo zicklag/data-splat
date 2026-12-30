@@ -38,7 +38,7 @@ mod enabled {
     use notify::{RecursiveMode, Watcher as _};
     use tokio::sync::watch;
 
-    use crate::templates::TEMPLATES_PATH;
+    use crate::{PROJECT_PATH, templates::TEMPLATES_PATH};
 
     #[derive(Clone)]
     pub struct DevReloadState {
@@ -63,6 +63,7 @@ mod enabled {
                 },
             )?;
             watcher.watch(&TEMPLATES_PATH, RecursiveMode::Recursive)?;
+            watcher.watch(&PROJECT_PATH.join("assets"), RecursiveMode::Recursive)?;
 
             Ok(DevReloadState {
                 updates: tx,

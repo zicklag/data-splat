@@ -1,0 +1,12 @@
+{% macro layout(data) %}
+    {% import "layouts/base.j2" as base %}
+
+    {% set body = caller() %}
+
+    {% call base.layout(data) %}
+
+        {% include "components/navbar.j2" %}
+
+        {{ body }}
+    {% endcall %}
+{% endmacro %}

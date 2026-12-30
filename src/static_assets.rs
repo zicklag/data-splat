@@ -1,7 +1,4 @@
-use axum::{
-    http::{StatusCode, Uri, header},
-    response::IntoResponse,
-};
+use axum::{extract::Request, http::header, middleware::Next, response::IntoResponse};
 use rust_embed::Embed;
 
 #[derive(Embed)]
@@ -33,8 +30,8 @@ impl Embed for StaticAssets {
     }
 }
 
-pub async fn serve_static_assets(uri: Uri) -> impl IntoResponse {
-    let path = uri.path().trim_start_matches("/assets/");
+pub async fn static_asset_layer(req: Request, next: Next) -> impl IntoResponse {
+    let path = req.uri().path().trim_start_matches("/assets/");
 
     match StaticAssets::get(path) {
         Some(content) => {
@@ -42,6 +39,6 @@ pub async fn serve_static_assets(uri: Uri) -> impl IntoResponse {
 
             ([(header::CONTENT_TYPE, mime.as_ref())], content.data).into_response()
         }
-        None => (StatusCode::NOT_FOUND, "Could not find requested page").into_response(),
+        None => next.run(req).await,
     }
 }

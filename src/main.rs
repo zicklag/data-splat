@@ -1,4 +1,4 @@
-use std::sync::LazyLock;
+use std::{env, path::PathBuf, sync::LazyLock};
 
 use axum::Router;
 
@@ -16,6 +16,12 @@ mod templates;
 #[global_allocator]
 static GLOBAL: tikv_jemallocator::Jemalloc = tikv_jemallocator::Jemalloc;
 
+static PROJECT_PATH: LazyLock<PathBuf> = LazyLock::new(|| {
+    env::var("CARGO_MANIFEST_DIR")
+        .map(PathBuf::from)
+        .unwrap_or_else(|_| env::current_dir().unwrap())
+});
+
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     tracing_subscriber::fmt::init();
@@ -26,8 +32,7 @@ async fn main() -> anyhow::Result<()> {
     // Create the web router
     let router = Router::new()
         .merge(app::router())
-        .merge(hot_reload_templates::router())
-        .fallback(static_assets::serve_static_assets);
+        .merge(hot_reload_templates::router());
 
     // Bind the port
     let listener = tokio::net::TcpListener::bind(("0.0.0.0", ARGS.port)).await?;

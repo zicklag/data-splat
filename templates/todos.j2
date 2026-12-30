@@ -1,0 +1,28 @@
+{% macro main(data) %}
+{% from "layouts/default.j2" import layout %}
+{% call layout(data) %}
+
+<style>
+    div[role="group"] {
+        margin: var(--size-3) var(--size-2);
+    }
+
+    main {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+    }
+</style>
+
+<main>
+    <h1>Todos</h1>
+    
+    <ul>
+        {% for todo in data.todos %}
+            <li>{{todo.title}}</li>
+        {% endfor %}
+    </ul>
+</main>
+
+{% endcall %}
+{% endmacro %}

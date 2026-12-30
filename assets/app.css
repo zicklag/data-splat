@@ -1,3 +1,8 @@
-body {
-    padding: var(--size-3);
+:root {
+  --shadow-color: 89 0% 5%;
+  --shadow-strength: 25%;
+}
+
+@view-transition {
+    navigation: auto;
 }
