@@ -3,26 +3,53 @@
 {% call layout(data) %}
 
 <style>
-    div[role="group"] {
-        margin: var(--size-3) var(--size-2);
-    }
-
     main {
         display: flex;
         flex-direction: column;
         align-items: center;
     }
+
+    .content {
+        min-width: 25%;
+        margin-top: var(--size-4);
+    }
+
+    #new-todo-form {
+        display: flex;
+        justify-content: center;
+        gap: var(--size-2);
+        padding: var(--size-2);
+        width: 100%;
+    }
 </style>
 
 <main>
-    <h1>Todos</h1>
-    
-    <ul>
-        {% for todo in data.todos %}
-            <li>{{todo.title}}</li>
-        {% endfor %}
-    </ul>
+    {{ todos(data.todos) }}
 </main>
 
 {% endcall %}
+{% endmacro %}
+
+{% macro todos(todos) %}
+    <div id="todos" class="ui-card ui-tonal">
+        <hgroup>
+            <h2>Todos</h2>
+        </hgroup>
+        <div class="ui-content">
+            <ul>
+                {% for todo in todos %}
+                    <li>{{todo.title}}</li>
+                {% endfor %}
+            </ul>
+        </div>
+
+        <form id="new-todo-form" data-on:submit="@post('/todos/add')">
+            <label class="ui-text-field">
+              <span class="ui-field">
+                <input type="text" data-bind:new-todo />
+              </span>
+            </label>
+            <button class="ui-button ui-outlined">Add</button>
+        </form>
+    </div>
 {% endmacro %}
