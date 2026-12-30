@@ -6,7 +6,7 @@ use axum::{
     http::{HeaderMap, StatusCode},
     middleware::from_fn,
     response::{Html, IntoResponse, Sse},
-    routing::{get, post},
+    routing::{delete, get, post},
 };
 use datastar::{axum::ReadSignals, patch_elements::PatchElements, patch_signals::PatchSignals};
 use serde::{Deserialize, Serialize};
@@ -14,10 +14,15 @@ use tokio::sync::watch;
 use uuid::Uuid;
 
 use crate::{
-    app::types::Page, error::WebResult, static_assets::static_asset_layer, templates::Templates,
+    app::todos::Todo, error::WebResult, static_assets::static_asset_layer, templates::Templates,
 };
 
 pub mod types;
+use types::*;
+
+mod todos;
+
+mod four_oh_four;
 
 /// State shared by all of the web route handlers.
 #[derive(Clone)]
@@ -46,6 +51,7 @@ impl FromRef<AppState> for TodoSubscriber {
     }
 }
 
+/// Return the application router
 pub fn router<S>() -> Router<S> {
     // Load the HTML templates
     let templates = Templates::load();
@@ -78,11 +84,13 @@ pub fn router<S>() -> Router<S> {
     // Return the router
     Router::new()
         .route("/", get(index))
-        .route("/todos", get(todos))
-        .route("/todos/add", post(add_todo))
+        .route("/todos", get(todos::page))
+        .route("/todos/add", post(todos::add))
+        .route("/todos/{id}", delete(todos::delete))
+        .route("/todos/{id}/toggle", post(todos::toggle))
         .fallback(
             // Fall back to the not found route
-            not_found
+            four_oh_four::not_found
                 // But try to serve static assets first
                 .layer(from_fn(static_asset_layer)),
         )
@@ -105,97 +113,4 @@ async fn index(State(templates): State<Templates>) -> WebResult<impl IntoRespons
     )?;
 
     Ok(Html(result))
-}
-
-#[derive(Serialize, Debug)]
-struct Todos {
-    page: Page,
-    todos: Vec<Todo>,
-}
-#[derive(Serialize, Clone, Debug)]
-struct Todo {
-    pub id: Uuid,
-    pub title: String,
-    pub complete: bool,
-}
-#[derive(Deserialize, Serialize)]
-#[serde(rename_all = "camelCase")]
-struct TodoSignals {
-    new_todo: String,
-}
-async fn todos(
-    State(templates): State<Templates>,
-    State(todos): State<TodoSubscriber>,
-) -> WebResult<impl IntoResponse> {
-    let result = templates.render(
-        "todos.j2",
-        "main",
-        Todos {
-            page: Page {
-                title: "TODOs Demo".into(),
-            },
-            todos: todos.borrow().clone(),
-        },
-    )?;
-
-    Ok(Html(result))
-}
-async fn add_todo(
-    State(templates): State<Templates>,
-    State(todos): State<TodoUpdater>,
-    ReadSignals(signals): ReadSignals<TodoSignals>,
-) -> WebResult<impl IntoResponse> {
-    // Get the current todos
-    let mut updated = todos.borrow().clone();
-    // Add the new TODO
-    updated.push(Todo {
-        id: Uuid::now_v7(),
-        title: signals.new_todo,
-        complete: false,
-    });
-    // Update the todos
-    todos.send(updated.clone())?;
-
-    // Re-render just the todos section
-    let result = templates.render("todos.j2", "todos", updated)?;
-
-    // Create an html patch
-    let html_patch = PatchElements::new(result).write_as_axum_sse_event();
-    
-    // And a signal patch to reset the value in the new todo textbox
-    let signal_patch = PatchSignals::new(serde_json::to_string(&TodoSignals {
-        new_todo: "".into(),
-    })?)
-    .write_as_axum_sse_event();
-
-    // Return the patches
-    Ok(Sse::new(stream! {
-        yield Ok::<_, anyhow::Error>(html_patch);
-        yield Ok(signal_patch);
-    }))
-}
-
-#[derive(Serialize, Debug)]
-struct NotFound {
-    page: Page,
-}
-pub async fn not_found(
-    State(templates): State<Templates>,
-    headers: HeaderMap,
-) -> WebResult<impl IntoResponse> {
-    if headers.contains_key("datastar-request") {
-        return Ok((StatusCode::NOT_FOUND, "Datastar endpoint not found").into_response());
-    }
-
-    let result = templates.render(
-        "404.j2",
-        "main",
-        NotFound {
-            page: Page {
-                title: "Page Not Found".into(),
-            },
-        },
-    )?;
-
-    Ok(Html(result).into_response())
 }

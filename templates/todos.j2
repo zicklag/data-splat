@@ -21,6 +21,18 @@
         padding: var(--size-2);
         width: 100%;
     }
+
+    ul {
+        display: flex;
+        flex-direction: column;
+        gap: var(--size-2)
+    }
+
+    li {
+        width: 100%;
+        display: flex;
+        justify-content: space-between;
+    }
 </style>
 
 <main>
@@ -38,7 +50,21 @@
         <div class="ui-content">
             <ul>
                 {% for todo in todos %}
-                    <li>{{todo.title}}</li>
+                    <li>
+                        <label class="ui-checkbox">
+                          <input
+                            name="checkbox-variants"
+                            type="checkbox"
+                            {{'checked' if todo.complete }}
+                            data-on:click__prevent="@post('/todos/{{todo.id}}/toggle')"
+                          />
+                          <span class="ui-sr-only">Checked</span>
+                        </label>
+
+                        {{todo.title}}
+
+                        <button class="ui-button ui-outlined" data-on:click="@delete('/todos/{{todo.id}}')">X</button>
+                    </li>
                 {% endfor %}
             </ul>
         </div>
