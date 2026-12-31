@@ -9,28 +9,69 @@ hot-reload-templates = ["dep:notify"]
 embed-templates = ["dep:minijinja-embed"]
 
 [dependencies]
-anyhow = "1.0.105"
+# Web Server
 axum = { version = "0.8.9", features = ["macros"] }
 datastar = { version = "0.4.3", features = ["tracing", "axum"] }
-futures-util = "0.3.34"
-mime_guess = "2.0.5"
-minijinja = { version = "3.1.0", features = ["serde"] }
-rust-embed = { version = "8.14.0", features = ["axum", "include-exclude", "interpolate-folder-path"] }
-serde = { version = "1.0.230", features = ["derive"] }
+
+# Actor framework
+kameo = "0.22.2"
+
+# ATProto
+atrium-oauth = { version = "0.3.0", default-features = false }
+atrium-common = "0.1.4"
+atrium-identity = "0.3.0"
+atrium-api = { version = "0.27.0", default-features = false, features = ["agent", "tokio"] }
+
+# Utilities
+rust-embed = { version = "8.14.0", features = [
+    "axum",
+    "include-exclude",
+    "interpolate-folder-path",
+] }
 tikv-jemallocator = "0.8.0"
-tokio = { version = "1.55.0", features = ["tracing", "rt-multi-thread", "tokio-macros", "sync"] }
+
+# HTTP client
+reqwest = "0.13.6"
+
+# Error Handling
+anyhow = "1.0.105"
+
+# Templates
+minijinja = { version = "3.1.0", features = ["serde"] }
+
+# Serialization & Formats
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.158"
+uuid = { version = "1.30.0", features = ["serde", "v7"] }
+
+# Async
+tokio = { version = "1.55.0", features = [
+    "tracing",
+    "rt-multi-thread",
+    "tokio-macros",
+    "sync",
+] }
+async-stream = "0.3.6"
+futures-util = "0.3.34"
+
+# Logging
 tracing = "0.1.45"
 tracing-subscriber = "0.3.24"
-async-stream = "0.3.6"
+
+# Database
+turso = { version = "0.8.4", default-features = false, features = [] }
+toasty = { version = "0.12.0", features = ["turso", "serde"] }
+
+# atrium-oauth = "0.3.0"
 
 # Used only in release builds with embed-templates
+mime_guess = "2.0.5"
 minijinja-embed = { version = "3.1.0", optional = true }
 
 # Used only in dev builds with template-hot-reload
 notify = { version = "9.0.1", optional = true }
 clap = { version = "4.6.10", features = ["derive", "env"] }
-uuid = { version = "1.30.0", features = ["serde", "v7"] }
-serde_json = "1.0.158"
+
 
 [build-dependencies]
 minijinja-embed = { version = "3.1.0", optional = true }

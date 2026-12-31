@@ -8,6 +8,7 @@ mod app;
 mod cli;
 mod error;
 mod hot_reload_templates;
+mod session;
 mod static_assets;
 mod templates;
 
@@ -29,9 +30,12 @@ async fn main() -> anyhow::Result<()> {
     // Parse the CLI arguments
     LazyLock::force(&ARGS);
 
+    // Make sure the data dir exists
+    std::fs::create_dir_all(&ARGS.data_dir)?;
+
     // Create the web router
     let router = Router::new()
-        .merge(app::router())
+        .merge(app::router().await?)
         .merge(hot_reload_templates::router());
 
     // Bind the port

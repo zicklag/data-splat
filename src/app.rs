@@ -9,12 +9,14 @@ use axum::{
     routing::{delete, get, post},
 };
 use datastar::{axum::ReadSignals, patch_elements::PatchElements, patch_signals::PatchSignals};
+use kameo::actor::{ActorRef, Spawn};
 use serde::{Deserialize, Serialize};
 use tokio::sync::watch;
 use uuid::Uuid;
 
 use crate::{
-    app::todos::Todo, error::WebResult, static_assets::static_asset_layer, templates::Templates,
+    app::todos::Todo, error::WebResult, session::SessionManager, static_assets::static_asset_layer,
+    templates::Templates,
 };
 
 pub mod types;
@@ -29,6 +31,7 @@ mod four_oh_four;
 struct AppState {
     templates: Templates,
     todos_tx: watch::Sender<Vec<Todo>>,
+    session_manager: ActorRef<SessionManager>,
     _todos_rx: watch::Receiver<Vec<Todo>>,
 }
 type TodoSubscriber = watch::Receiver<Vec<Todo>>;
@@ -52,7 +55,7 @@ impl FromRef<AppState> for TodoSubscriber {
 }
 
 /// Return the application router
-pub fn router<S>() -> Router<S> {
+pub async fn router<S>() -> anyhow::Result<Router<S>> {
     // Load the HTML templates
     let templates = Templates::load();
 
@@ -74,15 +77,18 @@ pub fn router<S>() -> Router<S> {
         },
     ]);
 
+    let session_manager = SessionManager::spawn(());
+
     // Fill the app state
     let state = AppState {
         templates,
         _todos_rx: todos_rx,
         todos_tx,
+        session_manager,
     };
 
     // Return the router
-    Router::new()
+    let router = Router::new()
         .route("/", get(index))
         .route("/todos", get(todos::page))
         .route("/todos", post(todos::page))
@@ -95,7 +101,9 @@ pub fn router<S>() -> Router<S> {
                 // But try to serve static assets first
                 .layer(from_fn(static_asset_layer)),
         )
-        .with_state(state)
+        .with_state(state);
+
+    Ok(router)
 }
 
 #[derive(Serialize)]
