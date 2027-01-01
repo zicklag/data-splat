@@ -20,6 +20,7 @@ use atrium_oauth::{
         state::MemoryStateStore,
     },
 };
+use hickory_resolver::{TokioResolver, proto::rr::RData};
 use toasty::Db;
 
 use crate::cli::ARGS;
@@ -98,16 +99,41 @@ impl HttpClient for ReqwestHttpClient {
     }
 }
 
-/// DNS TXT resolution isn't supported here; the handle resolver falls back to
-/// the HTTPS well-known method when this fails.
-pub struct NoopDnsTxtResolver;
+/// Resolves DNS TXT records for `_atproto.<handle>` lookups using the system
+/// resolver configuration via hickory.
+#[derive(Clone)]
+pub struct HickoryDnsTxtResolver {
+    resolver: TokioResolver,
+}
 
-impl DnsTxtResolver for NoopDnsTxtResolver {
+impl HickoryDnsTxtResolver {
+    pub fn new() -> anyhow::Result<Self> {
+        let resolver = TokioResolver::builder_tokio()?.build()?;
+        Ok(Self { resolver })
+    }
+}
+
+impl DnsTxtResolver for HickoryDnsTxtResolver {
     async fn resolve(
         &self,
-        _query: &str,
+        query: &str,
     ) -> Result<Vec<String>, Box<dyn Error + Send + Sync + 'static>> {
-        Err("DNS TXT resolution is not supported".into())
+        // Make sure the query is fully qualified so that search domains from
+        // the system configuration are not appended to the handle domain.
+        let query = if query.ends_with('.') {
+            query.to_string()
+        } else {
+            format!("{query}.")
+        };
+        let lookup = self.resolver.txt_lookup(query).await?;
+        Ok(lookup
+            .answers()
+            .iter()
+            .filter_map(|record| match &record.data {
+                RData::TXT(txt) => Some(txt.to_string()),
+                _ => None,
+            })
+            .collect())
     }
 }
 
@@ -115,7 +141,7 @@ pub type DatasplatOAuthClient = OAuthClient<
     MemoryStateStore,
     DbSessionStore,
     CommonDidResolver<ReqwestHttpClient>,
-    AtprotoHandleResolver<NoopDnsTxtResolver, ReqwestHttpClient>,
+    AtprotoHandleResolver<HickoryDnsTxtResolver, ReqwestHttpClient>,
     ReqwestHttpClient,
 >;
 
@@ -141,7 +167,8 @@ pub fn oauth_client(db: Db) -> DatasplatOAuthClient {
                 http_client: Arc::clone(&shared_http_client),
             }),
             handle_resolver: AtprotoHandleResolver::new(AtprotoHandleResolverConfig {
-                dns_txt_resolver: NoopDnsTxtResolver,
+                dns_txt_resolver: HickoryDnsTxtResolver::new()
+                    .expect("failed to initialize DNS TXT resolver"),
                 http_client: Arc::clone(&shared_http_client),
             }),
             authorization_server_metadata: Default::default(),

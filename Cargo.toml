@@ -21,6 +21,7 @@ atrium-oauth = { version = "0.3.0", default-features = false }
 atrium-common = "0.1.4"
 atrium-identity = "0.3.0"
 atrium-api = { version = "0.27.0", default-features = false, features = ["agent", "tokio"] }
+hickory-resolver = "0.26.4"
 
 # Utilities
 rust-embed = { version = "8.14.0", features = [
