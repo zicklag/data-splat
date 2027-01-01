@@ -2,7 +2,7 @@ use super::*;
 
 #[derive(Serialize, Debug)]
 struct NotFound {
-    page: Page,
+    page: PageCtx,
 }
 pub async fn not_found(
     State(templates): State<Templates>,
@@ -16,7 +16,7 @@ pub async fn not_found(
         "404.j2",
         "main",
         NotFound {
-            page: Page {
+            page: PageCtx {
                 title: "Page Not Found".into(),
             },
         },

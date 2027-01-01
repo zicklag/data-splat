@@ -1,16 +1,13 @@
-use async_stream::stream;
 use axum::{
     Router,
     extract::{FromRef, State},
     handler::Handler,
     http::{HeaderMap, StatusCode},
     middleware::from_fn,
-    response::{Html, IntoResponse, Sse},
+    response::{Html, IntoResponse},
     routing::{delete, get, post},
 };
-use datastar::{axum::ReadSignals, patch_elements::PatchElements, patch_signals::PatchSignals};
-use kameo::actor::{ActorRef, Spawn};
-use serde::{Deserialize, Serialize};
+use serde::{Serialize};
 use tokio::sync::watch;
 use uuid::Uuid;
 
@@ -31,7 +28,6 @@ mod four_oh_four;
 struct AppState {
     templates: Templates,
     todos_tx: watch::Sender<Vec<Todo>>,
-    session_manager: ActorRef<SessionManager>,
     _todos_rx: watch::Receiver<Vec<Todo>>,
 }
 type TodoSubscriber = watch::Receiver<Vec<Todo>>;
@@ -77,14 +73,11 @@ pub async fn router<S>() -> anyhow::Result<Router<S>> {
         },
     ]);
 
-    let session_manager = SessionManager::spawn(());
-
     // Fill the app state
     let state = AppState {
         templates,
         _todos_rx: todos_rx,
         todos_tx,
-        session_manager,
     };
 
     // Return the router
@@ -95,6 +88,7 @@ pub async fn router<S>() -> anyhow::Result<Router<S>> {
         .route("/todos/add", post(todos::add))
         .route("/todos/{id}", delete(todos::delete))
         .route("/todos/{id}/toggle", post(todos::toggle))
+        .layer(SessionManager::load().await?)
         .fallback(
             // Fall back to the not found route
             four_oh_four::not_found
@@ -108,14 +102,14 @@ pub async fn router<S>() -> anyhow::Result<Router<S>> {
 
 #[derive(Serialize)]
 struct Index {
-    page: Page,
+    page: PageCtx,
 }
 async fn index(State(templates): State<Templates>) -> WebResult<impl IntoResponse> {
     let result = templates.render(
         "index.j2",
         "main",
         Index {
-            page: Page {
+            page: PageCtx {
                 title: "Datasplat Demos".into(),
             },
         },

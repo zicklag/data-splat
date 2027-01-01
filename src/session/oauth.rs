@@ -30,7 +30,7 @@ pub struct DbSessionStore {
 }
 
 #[derive(Debug, toasty::Model)]
-pub struct SessionRow {
+pub struct OauthSessionRow {
     #[key]
     did: String,
 
@@ -38,13 +38,12 @@ pub struct SessionRow {
     session: toasty::Json<atrium_oauth::store::session::Session>,
 }
 
-
 impl Store<Did, OAuthSession> for DbSessionStore {
     type Error = toasty::Error;
 
     async fn get(&self, key: &Did) -> Result<Option<OAuthSession>, Self::Error> {
         let mut db = self.db.clone();
-        let row = SessionRow::filter_by_did(key.as_str())
+        let row = OauthSessionRow::filter_by_did(key.as_str())
             .first()
             .exec(&mut db)
             .await?;
@@ -53,7 +52,7 @@ impl Store<Did, OAuthSession> for DbSessionStore {
 
     async fn set(&self, key: Did, value: OAuthSession) -> Result<(), Self::Error> {
         let mut db = self.db.clone();
-        SessionRow::upsert_by_did(key.as_str())
+        OauthSessionRow::upsert_by_did(key.as_str())
             .session(value)
             .exec(&mut db)
             .await?;
@@ -62,13 +61,13 @@ impl Store<Did, OAuthSession> for DbSessionStore {
 
     async fn del(&self, key: &Did) -> Result<(), Self::Error> {
         let mut db = self.db.clone();
-        SessionRow::delete_by_did(&mut db, key.as_str()).await?;
+        OauthSessionRow::delete_by_did(&mut db, key.as_str()).await?;
         Ok(())
     }
 
     async fn clear(&self) -> Result<(), Self::Error> {
         let mut db = self.db.clone();
-        SessionRow::all().delete().exec(&mut db).await?;
+        OauthSessionRow::all().delete().exec(&mut db).await?;
         Ok(())
     }
 }
@@ -137,15 +136,17 @@ impl DnsTxtResolver for HickoryDnsTxtResolver {
     }
 }
 
-pub type DatasplatOAuthClient = OAuthClient<
-    MemoryStateStore,
-    DbSessionStore,
-    CommonDidResolver<ReqwestHttpClient>,
-    AtprotoHandleResolver<HickoryDnsTxtResolver, ReqwestHttpClient>,
-    ReqwestHttpClient,
+pub type DatasplatOAuthClient = Arc<
+    OAuthClient<
+        MemoryStateStore,
+        DbSessionStore,
+        CommonDidResolver<ReqwestHttpClient>,
+        AtprotoHandleResolver<HickoryDnsTxtResolver, ReqwestHttpClient>,
+        ReqwestHttpClient,
+    >,
 >;
 
-pub fn oauth_client(db: Db) -> DatasplatOAuthClient {
+pub fn oauth_client(db: Db) -> anyhow::Result<DatasplatOAuthClient> {
     let http_client = ReqwestHttpClient::default();
     let shared_http_client = Arc::new(http_client.clone());
 
@@ -179,5 +180,5 @@ pub fn oauth_client(db: Db) -> DatasplatOAuthClient {
         http_client,
     };
 
-    OAuthClient::new(config).expect("failed to initialize OAuth client")
+    Ok(Arc::new(OAuthClient::new(config)?))
 }

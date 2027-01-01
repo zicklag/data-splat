@@ -1,19 +1,36 @@
-use axum::{extract::Path, response::sse::KeepAlive};
+use async_stream::stream;
+use axum::{
+    extract::{Path, State},
+    http::HeaderMap,
+    response::{Html, IntoResponse, Sse, sse::KeepAlive},
+};
+use datastar::{axum::ReadSignals, patch_elements::PatchElements, patch_signals::PatchSignals};
+use serde::{Deserialize, Serialize};
+use uuid::Uuid;
 
-use super::*;
+use crate::{
+    app::{
+        TodoSubscriber, TodoUpdater,
+        types::{PageCtx, UserCtx},
+    },
+    error::WebResult,
+    session::AppSession,
+    templates::Templates,
+};
 
 /// Context for the todos page
 #[derive(Serialize, Debug)]
 pub struct TodosCtx {
-    page: Page,
+    page: PageCtx,
+    user: UserCtx,
     todos: Vec<Todo>,
 }
 
 /// A TODO
 #[derive(Serialize, Clone, Debug)]
 pub struct Todo {
-    pub id: Uuid,
     pub title: String,
+    pub id: Uuid,
     pub complete: bool,
 }
 
@@ -25,11 +42,15 @@ pub struct TodoSignals {
 }
 
 /// The main TODOs page
+#[axum::debug_handler(state = crate::app::AppState)]
 pub async fn page(
+    session: AppSession,
     State(templates): State<Templates>,
     State(mut todos): State<TodoSubscriber>,
     headers: HeaderMap,
 ) -> WebResult<impl IntoResponse> {
+    let did = session.did().await?;
+
     // If this is a datastar request, then we will return an SSE stream
     if headers.contains_key("datastar-request") {
         // Return the stream of updates to the page
@@ -59,10 +80,11 @@ pub async fn page(
             "todos.j2",
             "main",
             TodosCtx {
-                page: Page {
+                page: PageCtx {
                     title: "TODOs Demo".into(),
                 },
                 todos: todos.borrow().clone(),
+                user: UserCtx { did },
             },
         )?;
 

@@ -1,33 +1,38 @@
-use kameo::{Actor, actor::ActorRef};
+use axum::Extension;
 use toasty::Db;
+use tower::layer::util::Stack;
+use tower_sessions::SessionManagerLayer;
+
+use crate::{cli::ARGS, session::tower_sessions_store::TowerSessionsStore};
 
 pub mod oauth;
+pub mod tower_sessions_store;
 
-use crate::cli::ARGS;
+mod app_session;
+pub use app_session::AppSession;
 
-static SCHEMA_VERSION: u64 = 2;
-
+#[derive(Clone)]
 pub struct SessionManager {
-    db: Db,
+    db: toasty::Db,
     oauth_client: oauth::DatasplatOAuthClient,
 }
 
-impl Actor for SessionManager {
-    type Args = ();
-    type Error = anyhow::Error;
-
-    async fn on_start(_args: (), _actor_ref: ActorRef<Self>) -> Result<Self, Self::Error> {
+impl SessionManager {
+    /// Create the session manager middleware
+    pub async fn load()
+    -> anyhow::Result<Stack<Extension<SessionManager>, SessionManagerLayer<TowerSessionsStore>>>
+    {
         let db = open_database().await?;
-        let oauth_client = oauth::oauth_client(db.clone());
-        Ok(Self { db, oauth_client })
-    }
-}
+        let oauth_client = oauth::oauth_client(db.clone())?;
 
-#[derive(Debug, toasty::Model)]
-struct SchemaVersion {
-    #[key]
-    id: u64,
-    version: u64,
+        Ok(Stack::new(
+            Extension(SessionManager {
+                db: db.clone(),
+                oauth_client,
+            }),
+            tower_sessions::SessionManagerLayer::new(TowerSessionsStore { db }),
+        ))
+    }
 }
 
 /// Open a connection to the session manager's database.
@@ -38,7 +43,11 @@ async fn open_database() -> anyhow::Result<Db> {
     );
     // Connect to the database
     let mut db = toasty::Db::builder()
-        .models(toasty::models!(SchemaVersion, oauth::SessionRow))
+        .models(toasty::models!(
+            SchemaVersion,
+            oauth::OauthSessionRow,
+            tower_sessions_store::SessionRow
+        ))
         .connect(url)
         .await?;
 
@@ -55,7 +64,11 @@ async fn open_database() -> anyhow::Result<Db> {
             // Workaround bug with reset_db() where we have to re-open the connection
             // to after resetting it.
             db = toasty::Db::builder()
-                .models(toasty::models!(SchemaVersion, oauth::SessionRow))
+                .models(toasty::models!(
+                    SchemaVersion,
+                    oauth::OauthSessionRow,
+                    tower_sessions_store::SessionRow
+                ))
                 .connect(url)
                 .await?;
             db.push_schema().await?;
@@ -69,4 +82,13 @@ async fn open_database() -> anyhow::Result<Db> {
     }
 
     Ok(db)
+}
+
+static SCHEMA_VERSION: u64 = 1;
+
+#[derive(Debug, toasty::Model)]
+struct SchemaVersion {
+    #[key]
+    id: u64,
+    version: u64,
 }
